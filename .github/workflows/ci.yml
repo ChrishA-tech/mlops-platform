@@ -35,3 +35,30 @@ jobs:
           print("validated", n, "manifests")
           assert n >= 1
           PY
+
+  deliver:
+    name: Package checked source
+    needs: [test, manifests]
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Archive the exact revision and record its checksum
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          git archive --format=tar.gz --prefix=mlops-platform/ -o "$RUNNER_TEMP/release/mlops-platform.tar.gz" "$GITHUB_SHA"
+          cd "$RUNNER_TEMP/release"
+          sha256sum mlops-platform.tar.gz > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@v6
+        with:
+          name: mlops-platform-${{ github.sha }}
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
